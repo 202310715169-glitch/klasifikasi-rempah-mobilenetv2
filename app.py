@@ -245,25 +245,17 @@ if uploaded_file is not None:
             predicted_class = st.session_state["predicted_class"]
             probability = st.session_state["probability"]
 
-            st.markdown(f"""
-                <div class="result-card">
-                    <div class="result-label">
-                        HASIL PREDIKSI
-                    </div>
+           
+st.markdown(
+    f'<div class="result-card">'
+    f'<div class="result-label">HASIL PREDIKSI</div>'
+    f'<div class="result-name">{predicted_class}</div>'
+    f'<div class="prob-label">Probabilitas Prediksi Tertinggi</div>'
+    f'<div class="prob-value">{probability:.2f}%</div>'
+    f'</div>',
+    unsafe_allow_html=True
+)
 
-                    <div class="result-name">
-                        {predicted_class}
-                    </div>
-
-                    <div class="prob-label">
-                        Probabilitas Prediksi Tertinggi
-                    </div>
-
-                    <div class="prob-value">
-                        {probability:.2f}%
-                    </div>
-                </div>
-            """, unsafe_allow_html=True)
 
         else:
 
