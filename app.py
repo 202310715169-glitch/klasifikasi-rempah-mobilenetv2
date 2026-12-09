@@ -3,8 +3,11 @@ import streamlit as st
 import tensorflow as tf
 import numpy as np
 import json
+import hashlib
+
 from PIL import Image
 from tensorflow.keras.applications.mobilenet_v2 import preprocess_input
+
 
 # ==========================================
 # 1. KONFIGURASI HALAMAN
@@ -104,12 +107,12 @@ div.stButton > button {
     width: 100%;
     border-radius: 10px;
     height: 45px;
-    font-family: 'Inter', sans-serif;
+    font-family: 'Inter', sans-serif !important;
     font-weight: 600;
 }
 
 [data-testid="stFileUploader"] {
-    font-family: 'Inter', sans-serif;
+    font-family: 'Inter', sans-serif !important;
 }
 
 </style>
@@ -135,6 +138,14 @@ def load_class_names():
 
 model = load_model()
 class_names = load_class_names()
+
+
+# Memastikan jumlah kelas sesuai dengan output model
+if len(class_names) != model.output_shape[-1]:
+    st.error(
+        "Jumlah nama kelas tidak sesuai dengan jumlah output model."
+    )
+    st.stop()
 
 
 # ==========================================
@@ -171,17 +182,31 @@ uploaded_file = st.file_uploader(
 
 
 # ==========================================
-# 6. TAMPILAN GAMBAR DAN HASIL PREDIKSI
+# 6. GAMBAR DAN HASIL KLASIFIKASI
 # ==========================================
 
 if uploaded_file is not None:
 
     image = Image.open(uploaded_file).convert("RGB")
 
+    # Mendeteksi perubahan gambar yang diunggah
+    image_hash = hashlib.md5(
+        uploaded_file.getvalue()
+    ).hexdigest()
+
+    if st.session_state.get("image_hash") != image_hash:
+        st.session_state["image_hash"] = image_hash
+        st.session_state.pop("predicted_class", None)
+        st.session_state.pop("probability", None)
+
     col_image, col_result = st.columns(
         [1, 1],
         gap="large"
     )
+
+    # --------------------------------------
+    # KOLOM KIRI: GAMBAR
+    # --------------------------------------
 
     with col_image:
 
@@ -195,6 +220,10 @@ if uploaded_file is not None:
         st.caption(
             f"Nama file: {uploaded_file.name}"
         )
+
+    # --------------------------------------
+    # KOLOM KANAN: HASIL PREDIKSI
+    # --------------------------------------
 
     with col_result:
 
@@ -211,6 +240,7 @@ if uploaded_file is not None:
                 image_resized = image.resize((224, 224))
 
                 image_array = np.array(image_resized)
+
                 image_array = np.expand_dims(
                     image_array,
                     axis=0
@@ -220,14 +250,16 @@ if uploaded_file is not None:
                     image_array.astype(np.float32)
                 )
 
-                # Prediksi model
+                # Melakukan prediksi
                 predictions = model.predict(
                     image_array,
                     verbose=0
                 )[0]
 
                 # Mengambil kelas dengan probabilitas tertinggi
-                predicted_index = int(np.argmax(predictions))
+                predicted_index = int(
+                    np.argmax(predictions)
+                )
 
                 predicted_class = class_names[predicted_index]
 
@@ -245,17 +277,20 @@ if uploaded_file is not None:
             predicted_class = st.session_state["predicted_class"]
             probability = st.session_state["probability"]
 
-           
-st.markdown(
-    f'<div class="result-card">'
-    f'<div class="result-label">HASIL PREDIKSI</div>'
-    f'<div class="result-name">{predicted_class}</div>'
-    f'<div class="prob-label">Probabilitas Prediksi Tertinggi</div>'
-    f'<div class="prob-value">{probability:.2f}%</div>'
-    f'</div>',
-    unsafe_allow_html=True
-)
-
+            # Kartu hasil prediksi
+            st.markdown(
+                f'<div class="result-card">'
+                f'<div class="result-label">HASIL PREDIKSI</div>'
+                f'<div class="result-name">{predicted_class}</div>'
+                f'<div class="prob-label">'
+                f'Probabilitas Prediksi Tertinggi'
+                f'</div>'
+                f'<div class="prob-value">'
+                f'{probability:.2f}%'
+                f'</div>'
+                f'</div>',
+                unsafe_allow_html=True
+            )
 
         else:
 
@@ -263,6 +298,7 @@ st.markdown(
                 "Klik tombol Prediksi Gambar untuk "
                 "mengetahui jenis rempah."
             )
+
 
 else:
 
